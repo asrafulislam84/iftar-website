@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Barishal Iftar News</title>
+<style>
+body{font-family:Arial;background:#f2f2f2;margin:0;padding:0;text-align:center;}
+header{background:green;color:white;padding:20px;font-size:24px;}
+.form-box{background:white;width:90%;max-width:600px;margin:20px auto;padding:20px;border-radius:12px;box-shadow:0 0 15px rgba(0,0,0,0.2);}
+input, textarea{width:95%;padding:12px;margin:8px 0;border-radius:5px;border:1px solid #ccc;font-size:16px;}
+button{padding:12px 25px;background:green;color:white;border:none;border-radius:5px;cursor:pointer;font-size:16px;margin-top:10px;}
+button:hover{background:darkgreen;}
+.news-card{background:white;width:90%;max-width:600px;margin:20px auto;padding:20px;border-radius:12px;box-shadow:0 0 15px rgba(0,0,0,0.2);text-align:left;}
+.news-card h3{margin-top:0;}
+.news-date{font-size:14px;color:gray;}
+iframe{width:100%;height:250px;margin-top:15px;border-radius:8px;}
+</style>
+</head>
+<body>
+
+<header>🌙 Barishal Iftar News</header>
+
+<div class="form-box">
+<h3>Submit Iftar News</h3>
+<input type="text" id="title" placeholder="Iftar Title">
+<input type="text" id="location" placeholder="Location Name">
+<textarea id="details" placeholder="Details"></textarea>
+<button onclick="submitNews()">Submit News</button>
+</div>
+
+<div id="newsList"></div>
+
+<script type="module">
+// ------------------- Firebase Setup -------------------
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, query, orderBy, Timestamp, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore.js";
+
+// Firebase Config (Copy from your Firebase project)
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// ------------------- Submit News -------------------
+async function submitNews(){
+  let title = document.getElementById("title").value;
+  let location = document.getElementById("location").value;
+  let details = document.getElementById("details").value;
+
+  if(title==="" || location==="" || details===""){
+    alert("Please fill all fields");
+    return;
+  }
+
+  const now = Timestamp.now();
+
+  await addDoc(collection(db,"news"),{
+    title: title,
+    location: location,
+    details: details,
+    created: now,
+    expire: Timestamp.fromMillis(now.toMillis() + 8*60*60*1000) // 8 hours expire
+  });
+
+  document.getElementById("title").value="";
+  document.getElementById("location").value="";
+  document.getElementById("details").value="";
+
+  loadNews();
+}
+
+// ------------------- Load News -------------------
+async function loadNews(){
+  const newsList = document.getElementById("newsList");
+  newsList.innerHTML="";
+  const q = query(collection(db,"news"), orderBy("created","desc"));
+  const snapshot = await getDocs(q);
+  const now = Timestamp.now();
+
+  snapshot.forEach(docSnap=>{
+    const data = docSnap.data();
+    if(now.toMillis() < data.expire.toMillis()){
+      const mapURL = "https://www.google.com/maps?q="+encodeURIComponent(data.location)+"&output=embed";
+      const div = document.createElement("div");
+      div.className="news-card";
+      div.innerHTML=`
+        <h3>${data.title}</h3>
+        <p><b>Location:</b> ${data.location}</p>
+        <p>${data.details}</p>
+        <p class="news-date"><b>Submitted:</b> ${data.created.toDate().toLocaleString()}</p>
+        <iframe src="${mapURL}" loading="lazy"></iframe>
+      `;
+      newsList.appendChild(div);
+    }
+  });
+}
+
+// Refresh News every 1 min
+setInterval(loadNews,60000);
+loadNews();
+
+</script>
+
+</body>
+</html>
